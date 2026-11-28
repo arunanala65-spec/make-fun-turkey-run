@@ -1,4 +1,4 @@
-// Gobble Dash 3 hand-in program (Node 22, standard library only).
+// Gobble Dash 4 hand-in program (Node 22, standard library only).
 // Copies game/ and screenshots/ into the output directory and
 // writes dossier.json with the vendored make.fun library, as the
 // turkey-run-game-01 gate expects. The game is a static, offline
