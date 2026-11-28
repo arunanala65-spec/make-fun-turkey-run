@@ -1,4 +1,4 @@
-// Gobble Dash 3 tuning: view, turkey physics, Farmer Hank's brain,
+// Gobble Dash 4 tuning: view, turkey physics, Farmer Hank's brain,
 // power-ups and the three zones between Pip and freedom.
 
 export const VIEW = { width: 960, height: 540, groundY: 456 };

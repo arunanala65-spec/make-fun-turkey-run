@@ -1,9 +1,9 @@
-// Deterministic screenshot scenes behind ?shot=cover|title|gauntlet|escaped.
+// Deterministic screenshot scenes behind ?shot=cover|title|orchard|escaped.
 // Each scene steps the real simulation with an autopilot (jump ground
 // hazards, duck thrown knives, dash out of lunges, hide when the
 // farmer closes in) so every screenshot is a genuine frame of play.
 
-import { STEP } from './config.js';
+import { OBSTACLE, STEP, VIEW } from './config.js';
 import { addPopup } from './effects.js';
 import { SCREEN } from './render.js';
 
@@ -54,6 +54,15 @@ function runSeconds(world, seconds) {
   }
 }
 
+function reviveAt(state, distance, gap) {
+  state.over = false;
+  state.lives = Math.max(1, state.lives);
+  state.distance = distance;
+  state.zone = distance >= 1000 ? 2 : distance >= 500 ? 1 : 0;
+  state.farmer.gap = gap;
+  state.turkey.invincible = 1;
+}
+
 export function stageShot(name, world) {
   const state = world.state;
   if (name === 'cover') {
@@ -70,37 +79,38 @@ export function stageShot(name, world) {
     }
     if (state.farmer.gap > 20) state.farmer.gap = 13;
     state.farmer.spottedFlash = 0.6;
-    // show a power-up chip + shield ring on the cover frame
     state.power.shield = true;
     state.power.turbo = Math.max(state.power.turbo, 2.4);
     return { screen: SCREEN.play };
   }
-  if (name === 'gauntlet') {
-    runUntil(world, (s) => s.distance >= 1450, 60 * 300);
-    if (state.over) {
-      // autopilot fell short: restart the run state at the gauntlet mouth
-      state.over = false;
-      state.lives = Math.max(1, state.lives);
-      state.distance = 1432;
-      state.zone = 2;
-      state.farmer.gap = 14;
-      state.turkey.invincible = 1;
-      runSeconds(world, 0.6);
+  if (name === 'orchard') {
+    runUntil(world, (s) => s.distance >= 620, 60 * 300);
+    if (state.over) reviveAt(state, 640, 14);
+    // freeze Pip mid-jump over a glowing oven in the orchard
+    const spec = OBSTACLE.oven;
+    state.obstacles = state.obstacles.filter((o) => o.x > state.turkey.x + 240 || o.x < state.turkey.x - 160);
+    state.obstacles.push({
+      kind: 'oven', x: state.turkey.x + 150, y: VIEW.groundY - spec.height,
+      width: spec.width, height: spec.height,
+      vx: 0, spin: 0, passed: false, hitDone: false, nearChecked: false,
+    });
+    let guard = 0;
+    while (state.turkey.onGround && !state.over && guard < 60 * 4) {
+      world.step(STEP, autopilotControl(state));
+      guard += 1;
     }
-    if (!state.over) {
-      state.farmer.gap = Math.min(state.farmer.gap, 12);
-      state.farmer.spottedFlash = 0.6;
-      runSeconds(world, 0.5);
+    runSeconds(world, 0.22);
+    state.farmer.gap = Math.min(state.farmer.gap, 12);
+    state.farmer.spottedFlash = 0.6;
+    if (state.effects.popups.length === 0) {
+      addPopup(state.effects, state.turkey.x + 40, state.turkey.y - 26, 'OVEN DODGED!', '#7dd7ff', 19);
     }
     return { screen: SCREEN.play };
   }
   if (name === 'escaped') {
     runUntil(world, (s) => s.over, 60 * 420);
     if (!state.escaped) {
-      state.over = false;
-      state.lives = Math.max(1, state.lives);
-      state.distance = 1492;
-      state.farmer.gap = 30;
+      reviveAt(state, 1492, 30);
       runSeconds(world, 3);
     }
     return { screen: SCREEN.end };

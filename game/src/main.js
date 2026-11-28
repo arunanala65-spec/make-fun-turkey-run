@@ -1,4 +1,4 @@
-// Gobble Dash 3 boot: input, world, rendering and sound in a
+// Gobble Dash 4 boot: input, world, rendering and sound in a
 // fixed-step loop with title / play / pause / end flow, best score
 // in localStorage, and ?shot= staging for screenshots.
 
@@ -23,7 +23,7 @@ const statusLine = document.getElementById('status');
 const params = new URLSearchParams(window.location.search);
 const seed = seedFromQuery(window.location.search);
 const shotName = params.get('shot');
-const BEST_KEY = 'gobble-dash-3-best';
+const BEST_KEY = 'gobble-dash-4-best';
 
 let world = createWorld(seed);
 let screen = SCREEN.title;

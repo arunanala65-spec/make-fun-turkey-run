@@ -1,6 +1,6 @@
-// All drawing for Gobble Dash 3: three distinct zones, the oven
-// gauntlet gate, big readable sprites, power-up icons and chips,
-// a minimap with zone markers, HUD and every screen.
+// All drawing for Gobble Dash 4: three distinct zones, the giant
+// oven gate with its door open, big readable sprites, power-up
+// icons and chips, a minimap with zone markers, HUD and screens.
 
 import { RUN, VIEW, ZONES } from './config.js';
 import { activePowerupChips } from './powerups.js';
@@ -35,7 +35,7 @@ function text(ctx, value, x, y, size, colour, align = 'left', weight = 'bold') {
   ctx.fillText(value, x, y);
 }
 
-function drawSky(ctx, zone, scroll, distance) {
+function drawSky(ctx, zone, scroll, distance, time) {
   const palette = ZONES[zone];
   const gradient = ctx.createLinearGradient(0, 0, 0, VIEW.groundY);
   gradient.addColorStop(0, palette.skyTop);
@@ -58,13 +58,27 @@ function drawSky(ctx, zone, scroll, distance) {
   const sunY = 70 + Math.min(150, distance * 0.14);
   ctx.fillStyle = zone === 1 ? '#ffb03a' : '#fff3c4';
   ctx.beginPath(); ctx.arc(842, sunY, 38, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.8)';
-  for (let i = 0; i < 4; i += 1) {
-    const cx = ((i * 290 - scroll * 0.1) % 1140 + 1140) % 1140 - 90;
+  // two cloud layers, low enough to fill the sky
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  for (let i = 0; i < 6; i += 1) {
+    const cx = ((i * 230 - scroll * 0.1) % 1200 + 1200) % 1200 - 120;
+    const cy = 96 + (i % 3) * 38;
     ctx.beginPath();
-    ctx.ellipse(cx, 58 + (i % 2) * 32, 54, 15, 0, 0, Math.PI * 2);
-    ctx.ellipse(cx + 36, 64 + (i % 2) * 32, 38, 12, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy, 58, 16, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx + 38, cy + 6, 40, 13, 0, 0, Math.PI * 2);
     ctx.fill();
+  }
+  // distant birds
+  ctx.strokeStyle = 'rgba(51,32,15,0.55)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 4; i += 1) {
+    const bx = ((i * 280 - scroll * 0.16 + time * 12) % 1100 + 1100) % 1100 - 60;
+    const by = 130 + (i % 2) * 26 + Math.sin(time * 2 + i) * 4;
+    ctx.beginPath();
+    ctx.moveTo(bx - 9, by);
+    ctx.quadraticCurveTo(bx - 3, by - 6, bx, by);
+    ctx.quadraticCurveTo(bx + 3, by - 6, bx + 9, by);
+    ctx.stroke();
   }
 }
 
@@ -115,12 +129,25 @@ function drawScarecrow(ctx, x) {
 }
 
 function drawPumpkinPatch(ctx, scroll) {
-  for (let i = 0; i < 5; i += 1) {
-    const x = 1020 - (((scroll * 0.7) + i * 230) % 1150);
+  for (let i = 0; i < 6; i += 1) {
+    const x = 1020 - (((scroll * 0.7) + i * 200) % 1200);
     ctx.fillStyle = '#e07b2a';
     ctx.beginPath(); ctx.ellipse(x, VIEW.groundY - 14, 26, 17, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#5d7a2e';
     ctx.fillRect(x - 3, VIEW.groundY - 36, 6, 9);
+  }
+}
+
+function drawHayProps(ctx, scroll) {
+  for (let i = 0; i < 3; i += 1) {
+    const x = 1040 - (((scroll * 0.6) + i * 380) % 1140);
+    ctx.fillStyle = '#e3b94e';
+    roundRect(ctx, x, VIEW.groundY - 34, 56, 34, 8); ctx.fill();
+    ctx.strokeStyle = '#b98a2e'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x + 18, VIEW.groundY - 32); ctx.lineTo(x + 12, VIEW.groundY - 3);
+    ctx.moveTo(x + 38, VIEW.groundY - 32); ctx.lineTo(x + 32, VIEW.groundY - 3);
+    ctx.stroke();
   }
 }
 
@@ -151,32 +178,52 @@ function drawKitchenProps(ctx, scroll, time) {
   }
 }
 
+function drawFlames(ctx, x, y, width, time) {
+  const flameColours = ['#ff5a2a', '#ff8a3c', '#ffd23f'];
+  for (let i = 0; i < 5; i += 1) {
+    const fx = x + (i + 0.5) * (width / 5);
+    const height = 26 + Math.sin(time * 9 + i * 1.7) * 9;
+    ctx.fillStyle = flameColours[i % 3];
+    ctx.beginPath();
+    ctx.moveTo(fx - 11, y);
+    ctx.quadraticCurveTo(fx, y - height, fx + 11, y);
+    ctx.closePath(); ctx.fill();
+  }
+}
+
 function drawGiantOvenGate(ctx, state, time) {
-  // the finish-line oven: scrolls in during the gauntlet finale
+  // the finish-line oven, door wide open with flames: scrolls in
+  // over the last metres so the escape reads as dodging the oven
   const metresLeft = RUN.escapeDistance - state.distance;
-  if (metresLeft > 60) return;
-  const x = state.turkey.x + metresLeft * 44;
-  if (x > VIEW.width + 200) return;
-  const y = VIEW.groundY - 210;
+  if (metresLeft > 30) return;
+  const x = state.turkey.x + Math.max(0, metresLeft) * 44 + 60;
+  if (x > VIEW.width + 220) return;
+  const y = VIEW.groundY - 230;
   ctx.fillStyle = '#3c3c44';
-  roundRect(ctx, x, y, 170, 210, 12); ctx.fill();
+  roundRect(ctx, x, y, 190, 230, 12); ctx.fill();
   ctx.fillStyle = '#232329';
-  ctx.fillRect(x + 14, y + 14, 142, 18);
-  const glow = 0.75 + Math.sin(time * 7) * 0.25;
-  ctx.fillStyle = `rgba(255,${Math.floor(120 * glow)},40,0.95)`;
-  ctx.fillRect(x + 22, y + 52, 126, 96);
+  ctx.fillRect(x + 14, y + 14, 162, 18);
+  // open door cavity with flames
+  ctx.fillStyle = '#1c0f08';
+  ctx.fillRect(x + 24, y + 52, 142, 104);
+  drawFlames(ctx, x + 30, y + 156, 130, time);
+  ctx.fillStyle = `rgba(255,${Math.floor(110 + Math.sin(time * 7) * 30)},40,0.35)`;
+  ctx.fillRect(x + 24, y + 52, 142, 104);
+  // door swung open to the side
+  ctx.fillStyle = '#55555f';
+  roundRect(ctx, x + 170, y + 52, 16, 104, 4); ctx.fill();
   ctx.fillStyle = '#ffd23f';
-  for (let i = 0; i < 4; i += 1) { ctx.beginPath(); ctx.arc(x + 30 + i * 38, y + 23, 7, 0, Math.PI * 2); ctx.fill(); }
-  text(ctx, 'THE OVEN', x + 85, y + 172, 20, CREAM, 'center');
-  text(ctx, '350°', x + 85, y + 196, 16, '#ffb03a', 'center');
+  for (let i = 0; i < 4; i += 1) { ctx.beginPath(); ctx.arc(x + 32 + i * 42, y + 23, 7, 0, Math.PI * 2); ctx.fill(); }
+  text(ctx, 'THE OVEN', x + 95, y + 184, 21, CREAM, 'center');
+  text(ctx, '350° — DOOR OPEN!', x + 95, y + 210, 15, '#ffb03a', 'center');
   ctx.fillStyle = '#e05252';
   ctx.beginPath();
-  ctx.moveTo(x - 6, y - 34); ctx.lineTo(x + 176, y - 34); ctx.lineTo(x + 85, y - 2); ctx.closePath(); ctx.fill();
-  text(ctx, '🏁 ESCAPE!', x + 85, y - 44, 18, '#d63c2a', 'center');
+  ctx.moveTo(x - 6, y - 36); ctx.lineTo(x + 196, y - 36); ctx.lineTo(x + 95, y - 2); ctx.closePath(); ctx.fill();
+  text(ctx, '🏁 ESCAPE!', x + 95, y - 48, 19, '#d63c2a', 'center');
 }
 
 function drawZoneBackground(ctx, state) {
-  drawSky(ctx, state.zone, state.scroll, state.distance);
+  drawSky(ctx, state.zone, state.scroll, state.distance, state.time);
   if (state.zone === 0) {
     drawBarn(ctx, 1120 - ((state.scroll * 0.32) % 1560));
     for (let i = 0; i < 3; i += 1) {
@@ -185,12 +232,14 @@ function drawZoneBackground(ctx, state) {
     ctx.fillStyle = '#9c6b40';
     for (let x = -(state.scroll % 64); x < VIEW.width; x += 64) ctx.fillRect(x + 26, 402, 9, 54);
     ctx.fillRect(0, 414, VIEW.width, 7); ctx.fillRect(0, 436, VIEW.width, 7);
+    drawHayProps(ctx, state.scroll);
   } else if (state.zone === 1) {
     for (let i = 0; i < 3; i += 1) {
       drawAutumnTree(ctx, 1120 - (((state.scroll * 0.5) + i * 460) % 1380), 1.05);
     }
     drawScarecrow(ctx, 1080 - ((state.scroll * 0.45) % 1400));
     drawPumpkinPatch(ctx, state.scroll);
+    drawHayProps(ctx, state.scroll);
   } else {
     drawKitchenProps(ctx, state.scroll, state.time);
   }
@@ -211,7 +260,6 @@ function drawZoneBackground(ctx, state) {
     ctx.fillRect(0, VIEW.groundY, VIEW.width, 10);
     ctx.fillStyle = 'rgba(0,0,0,0.18)';
     for (let x = -(state.scroll % 90); x < VIEW.width; x += 90) ctx.fillRect(x, VIEW.groundY + 36, 44, 6);
-    // foreground grass tufts
     ctx.strokeStyle = '#5d7a2e'; ctx.lineWidth = 2;
     for (let x = -(state.scroll % 70); x < VIEW.width; x += 70) {
       ctx.beginPath();
@@ -222,9 +270,9 @@ function drawZoneBackground(ctx, state) {
   }
   if (state.zone < 2) {
     ctx.fillStyle = '#e88f3a';
-    for (let i = 0; i < 9; i += 1) {
-      const lx = ((i * 173 + state.time * 38) % 1000) - 20;
-      const ly = 100 + ((i * 61 + state.time * 24) % 290);
+    for (let i = 0; i < 14; i += 1) {
+      const lx = ((i * 137 + state.time * 38) % 1000) - 20;
+      const ly = 90 + ((i * 53 + state.time * 24) % 300);
       ctx.save(); ctx.translate(lx, ly); ctx.rotate(state.time + i); ctx.fillRect(-5, -2, 10, 4); ctx.restore();
     }
   }
@@ -235,7 +283,9 @@ export function drawTurkey(ctx, state, time) {
   const turkey = state.turkey;
   const blink = turkey.invincible > 0 && Math.floor(time * 14) % 2 === 0;
   ctx.save();
-  ctx.translate(turkey.x, turkey.y);
+  ctx.translate(turkey.x, turkey.y + turkey.height);
+  ctx.scale(1.22, 1.22);
+  ctx.translate(0, -turkey.height);
   if (blink) ctx.globalAlpha = 0.35;
   if (state.power.shield) {
     ctx.strokeStyle = 'rgba(79,195,247,0.85)';
@@ -312,13 +362,15 @@ export function drawFarmer(ctx, farmer, turkeyX, time) {
   ctx.moveTo(46, -120); ctx.lineTo(66, -140);
   ctx.moveTo(6, -120); ctx.lineTo(-10, -96 + legSwing * 0.4);
   ctx.stroke();
+  // oversized carving knife, readable when shrunk
   ctx.save();
   ctx.translate(66, -140);
   ctx.rotate(-0.5 + Math.sin(time * 6) * 0.08);
-  ctx.fillStyle = '#5a3a22'; ctx.fillRect(-3, -4, 18, 8);
-  ctx.fillStyle = '#dfe6ee';
+  ctx.fillStyle = '#5a3a22'; ctx.fillRect(-4, -5, 24, 10);
+  ctx.fillStyle = '#eef3f9';
   ctx.beginPath();
-  ctx.moveTo(14, -6); ctx.lineTo(48, -1); ctx.lineTo(14, 6); ctx.closePath(); ctx.fill();
+  ctx.moveTo(18, -8); ctx.lineTo(66, -1); ctx.lineTo(18, 8); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#8fa3b8'; ctx.lineWidth = 2; ctx.stroke();
   ctx.restore();
   ctx.fillStyle = '#f0c297';
   ctx.beginPath(); ctx.arc(25, -146, 15, 0, Math.PI * 2); ctx.fill();
@@ -348,6 +400,7 @@ function drawOven(ctx, o, time) {
   const glow = 0.75 + Math.sin(time * 7) * 0.25;
   ctx.fillStyle = `rgba(255,${Math.floor(120 * glow)},40,0.95)`;
   ctx.fillRect(o.x + 14, o.y + 34, o.width - 28, 38);
+  drawFlames(ctx, o.x + 16, o.y + 72, o.width - 32, time);
   ctx.fillStyle = '#ffd23f';
   for (let i = 0; i < 3; i += 1) { ctx.beginPath(); ctx.arc(o.x + 20 + i * 22, o.y + 14, 4.5, 0, Math.PI * 2); ctx.fill(); }
   text(ctx, 'OVEN 350°', o.x + o.width / 2, o.y + o.height - 11, 12, CREAM, 'center');
@@ -356,25 +409,25 @@ function drawOven(ctx, o, time) {
 function drawKnifeGround(ctx, o) {
   ctx.save();
   ctx.translate(o.x + o.width / 2, o.y + o.height);
-  ctx.fillStyle = '#dfe6ee';
+  ctx.fillStyle = '#eef3f9';
   ctx.beginPath();
-  ctx.moveTo(-28, 0); ctx.lineTo(9, -29); ctx.lineTo(28, -7); ctx.lineTo(11, 0); ctx.closePath(); ctx.fill();
+  ctx.moveTo(-30, 0); ctx.lineTo(9, -32); ctx.lineTo(30, -8); ctx.lineTo(11, 0); ctx.closePath(); ctx.fill();
   ctx.strokeStyle = '#8fa3b8'; ctx.lineWidth = 2; ctx.stroke();
-  ctx.fillStyle = '#5a3a22'; ctx.fillRect(9, -9, 22, 9);
+  ctx.fillStyle = '#5a3a22'; ctx.fillRect(9, -10, 24, 10);
   ctx.restore();
-  text(ctx, 'KNIFE!', o.x + o.width / 2, o.y - 11, 12, '#d63c2a', 'center');
+  text(ctx, 'KNIFE!', o.x + o.width / 2, o.y - 12, 13, '#d63c2a', 'center');
 }
 
 function drawKnifeThrown(ctx, o) {
   ctx.save();
   ctx.translate(o.x + o.width / 2, o.y + o.height / 2);
   ctx.rotate(o.spin);
-  ctx.fillStyle = '#dfe6ee';
+  ctx.fillStyle = '#eef3f9';
   ctx.beginPath();
-  ctx.moveTo(-26, -3); ctx.lineTo(11, -7); ctx.lineTo(26, 0); ctx.lineTo(11, 7); ctx.lineTo(-26, 3); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#5a3a22'; ctx.fillRect(-26, -3, 11, 6);
+  ctx.moveTo(-28, -3); ctx.lineTo(12, -8); ctx.lineTo(28, 0); ctx.lineTo(12, 8); ctx.lineTo(-28, 3); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#5a3a22'; ctx.fillRect(-28, -3, 12, 6);
   ctx.restore();
-  text(ctx, 'DUCK!', o.x + o.width / 2, o.y - 13, 12, '#d63c2a', 'center');
+  text(ctx, 'DUCK!', o.x + o.width / 2, o.y - 14, 13, '#d63c2a', 'center');
 }
 
 function drawHayBale(ctx, o) {
@@ -644,7 +697,7 @@ function drawTitle(ctx, state, best) {
   drawTurkey(ctx, { ...state, turkey: { ...state.turkey, x: 760, y: VIEW.groundY - 56, hidden: false } }, state.time);
   ctx.fillStyle = 'rgba(51,32,15,0.6)';
   ctx.fillRect(0, 0, VIEW.width, 330);
-  text(ctx, '🦃 GOBBLE DASH 3', 480, 66, 52, '#ffd23f', 'center');
+  text(ctx, '🦃 GOBBLE DASH 4', 480, 66, 52, '#ffd23f', 'center');
   text(ctx, '— THANKSGIVING BREAKOUT! —', 480, 110, 22, CREAM, 'center');
   text(ctx, 'Pip is NOT becoming Thanksgiving dinner. Run 1500m to freedom!', 480, 144, 16, '#f7e8c9', 'center', 'normal');
   text(ctx, 'Jump the OVEN · duck the CARVING KNIFE · HIDE in haystacks · grab corn 🌽', 480, 170, 15, '#f7e8c9', 'center', 'normal');
@@ -664,7 +717,7 @@ function drawEnd(ctx, state, best) {
   }
   drawTurkey(ctx, state, state.time);
   drawEffects(ctx, state.effects);
-  ctx.fillStyle = 'rgba(51,32,15,0.64)';
+  ctx.fillStyle = 'rgba(51,32,15,0.6)';
   ctx.fillRect(0, 0, VIEW.width, VIEW.height);
   if (state.escaped) {
     text(ctx, '🎉 PIP ESCAPED!', 480, 132, 48, '#7cb342', 'center');
